@@ -148,7 +148,7 @@ def scrape_and_update_peviitor(company_name, data_list):
     return data_list
 
 
-company_name = 'Huf'  # add test comment
+company_name = 'Huf'
 data_list = req_and_collect_data_huf()
 scrape_and_update_peviitor(company_name, data_list)
 
