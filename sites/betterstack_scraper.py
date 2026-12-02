@@ -46,33 +46,44 @@ def req_and_collect_data_():
     response.raise_for_status()
     soup = BeautifulSoup(response.text, 'lxml')
 
-    soup_data = soup.find_all('button', attrs={'data-role': True})
+    job_cards = soup.select('article[data-careers-role]')
+    if not job_cards:
+        job_cards = soup.find_all('button', attrs={'data-role': True})
 
     lst_with_data = []
-    seen_titles = set()
+    seen = set()
 
-    for dt in soup_data:
-        title_tag = dt.find('p', class_='text-white font-medium text-[15px] leading-[121%] w-full text-start')
-        salary_tag = dt.find('span', attrs={'data-careers-roles-target': 'salaryBase'})
-        if not title_tag:
+    for card in job_cards:
+        if card.name == 'article':
+            title_tag = card.find(['h2', 'h3'])
+            raw_title = card.get('data-title') or (title_tag.get_text(strip=True) if title_tag else '')
+            role_slug = card.get('id') or card.get('data-role') or ''
+            salary_tag = card.select_one('[data-careers-salary="base"]')
+        else:
+            title_tag = card.find('p', class_='text-white font-medium text-[15px] leading-[121%] w-full text-start')
+            raw_title = title_tag.get_text(strip=True) if title_tag else ''
+            role_slug = card.get('data-role') or ''
+            salary_tag = card.find('span', attrs={'data-careers-roles-target': 'salaryBase'})
+
+        title = normalize_title(raw_title.strip())
+        if not title:
             continue
 
-        title = normalize_title(title_tag.text.strip())
-        if not title or title in seen_titles:
+        dedupe_key = role_slug or title
+        if dedupe_key in seen:
             continue
+        seen.add(dedupe_key)
 
-        seen_titles.add(title)
-        role_slug = dt['data-role']
         job_data = {
             "job_title": title,
-            "job_link": f'https://betterstack.com/careers#{role_slug}',
+            "job_link": f"https://betterstack.com/careers#{role_slug}" if role_slug else 'https://betterstack.com/careers',
             "company": "BetterStack",
             "country": "Romania",
             "remote": ["Remote"]
         }
 
         if salary_tag:
-            job_data.update(extract_monthly_salary(salary_tag.get_text(strip=True)))
+            job_data.update(extract_monthly_salary(salary_tag.get_text(" ", strip=True)))
 
         lst_with_data.append(job_data)
 
